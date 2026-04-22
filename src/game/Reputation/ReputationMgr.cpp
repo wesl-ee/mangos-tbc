@@ -76,7 +76,7 @@ int32 ReputationMgr::GetBaseReputation(FactionEntry const* factionEntry) const
     if (!factionEntry)
         return 0;
 
-    uint32 raceMask = m_player->getRaceMask();
+    uint32 raceMask = m_player->IsHordeOverride() ? (1 << (RACE_ORC - 1)) : m_player->getRaceMask();
     uint32 classMask = m_player->getClassMask();
 
     int idx = factionEntry->GetIndexFitTo(raceMask, classMask);
@@ -142,7 +142,7 @@ uint32 ReputationMgr::GetDefaultStateFlags(FactionEntry const* factionEntry) con
     if (!factionEntry)
         return 0;
 
-    uint32 raceMask = m_player->getRaceMask();
+    uint32 raceMask = m_player->IsHordeOverride() ? (1 << (RACE_ORC - 1)) : m_player->getRaceMask();
     uint32 classMask = m_player->getClassMask();
 
     int idx = factionEntry->GetIndexFitTo(raceMask, classMask);
@@ -174,7 +174,23 @@ void ReputationMgr::SendState(FactionState const* faction)
     data << (uint32) count;                                 // placeholder
 
     data << (uint32) faction->ReputationListID;
-    data << (uint32) faction->Standing;
+
+    // adjust standing for horde override: client uses actual race base, we use override race base
+    int32 standingToSend = faction->Standing;
+    if (m_player->IsHordeOverride())
+    {
+        FactionEntry const* factionEntry = sFactionStore.LookupEntry<FactionEntry>(faction->ID);
+        if (factionEntry)
+        {
+            int32 serverBase = GetBaseReputation(factionEntry);
+            uint32 clientRaceMask = m_player->getRaceMask();
+            int idx = factionEntry->GetIndexFitTo(clientRaceMask, m_player->getClassMask());
+            int32 clientBase = (idx >= 0) ? factionEntry->BaseRepValue[idx] : 0;
+            standingToSend = (serverBase + faction->Standing) - clientBase;
+        }
+    }
+
+    data << (uint32) standingToSend;
 
     for (auto& m_faction : m_factions)
     {
@@ -185,7 +201,22 @@ void ReputationMgr::SendState(FactionState const* faction)
             if (subFaction.ReputationListID != faction->ReputationListID)
             {
                 data << uint32(subFaction.ReputationListID);
-                data << uint32(subFaction.Standing);
+
+                int32 subStandingToSend = subFaction.Standing;
+                if (m_player->IsHordeOverride())
+                {
+                    FactionEntry const* subFactionEntry = sFactionStore.LookupEntry<FactionEntry>(subFaction.ID);
+                    if (subFactionEntry)
+                    {
+                        int32 serverBase = GetBaseReputation(subFactionEntry);
+                        uint32 clientRaceMask = m_player->getRaceMask();
+                        int idx = subFactionEntry->GetIndexFitTo(clientRaceMask, m_player->getClassMask());
+                        int32 clientBase = (idx >= 0) ? subFactionEntry->BaseRepValue[idx] : 0;
+                        subStandingToSend = (serverBase + subFaction.Standing) - clientBase;
+                    }
+                }
+
+                data << uint32(subStandingToSend);
 
                 ++count;
             }
@@ -214,7 +245,22 @@ void ReputationMgr::SendInitialReputations()
 
         // fill in encountered data
         data << uint8(m_faction.second.Flags);
-        data << uint32(m_faction.second.Standing);
+
+        int32 standingToSend = m_faction.second.Standing;
+        if (m_player->IsHordeOverride())
+        {
+            FactionEntry const* factionEntry = sFactionStore.LookupEntry<FactionEntry>(m_faction.second.ID);
+            if (factionEntry)
+            {
+                int32 serverBase = GetBaseReputation(factionEntry);
+                uint32 clientRaceMask = m_player->getRaceMask();
+                int idx = factionEntry->GetIndexFitTo(clientRaceMask, m_player->getClassMask());
+                int32 clientBase = (idx >= 0) ? factionEntry->BaseRepValue[idx] : 0;
+                standingToSend = (serverBase + m_faction.second.Standing) - clientBase;
+            }
+        }
+
+        data << uint32(standingToSend);
 
         m_faction.second.needSend = false;
 

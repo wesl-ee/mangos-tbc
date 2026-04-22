@@ -36,6 +36,7 @@ Corpse::Corpse(CorpseType type) : WorldObject(),
     m_valuesCount = CORPSE_END;
 
     m_type = type;
+    m_team = TEAM_NONE;
 
     m_time = time(nullptr);
 }
@@ -273,7 +274,3 @@ bool Corpse::IsExpired(time_t t) const
     return m_time < t - 3 * DAY;
 }
 
-Team Corpse::GetTeam() const
-{
-    return Player::TeamForRace(getRace());
-}

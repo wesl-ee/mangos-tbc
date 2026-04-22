@@ -471,6 +471,9 @@ enum PlayerExtraFlags
 
     // death prevention
     PLAYER_EXTRA_GM_UNKILLABLE         = 0x0400,
+
+    // allow alliance race to play as horde
+    PLAYER_EXTRA_HORDE_OVERRIDE        = 0x0800,
 };
 
 // 2^n values
@@ -779,7 +782,7 @@ class PlayerTaxi
         PlayerTaxi();
         ~PlayerTaxi() {}
         // Nodes
-        void InitTaxiNodesForLevel(uint32 race, uint32 level);
+        void InitTaxiNodesForLevel(uint32 race, uint32 level, Team team);
         void LoadTaxiMask(const char* data);
 
         bool IsTaximaskNodeKnown(uint32 nodeidx) const
@@ -978,6 +981,8 @@ class Player : public Unit
         bool isAllowedWhisperFrom(ObjectGuid guid);
         bool isEnabledWhisperRestriction() const { return m_ExtraFlags & PLAYER_EXTRA_WHISP_RESTRICTION; }
         void SetWhisperRestriction(bool on) { if (on) m_ExtraFlags |= PLAYER_EXTRA_WHISP_RESTRICTION; else m_ExtraFlags &= ~PLAYER_EXTRA_WHISP_RESTRICTION; }
+        bool IsHordeOverride() const { return (m_ExtraFlags & PLAYER_EXTRA_HORDE_OVERRIDE) != 0; }
+        void SetHordeOverride(bool on) { if (on) m_ExtraFlags |= PLAYER_EXTRA_HORDE_OVERRIDE; else m_ExtraFlags &= ~PLAYER_EXTRA_HORDE_OVERRIDE; }
 
         // 0 = own auction, -1 = enemy auction, 1 = goblin auction
         int GetAuctionAccessMode() const { return m_ExtraFlags & PLAYER_EXTRA_AUCTION_ENEMY ? -1 : (m_ExtraFlags & PLAYER_EXTRA_AUCTION_NEUTRAL ? 1 : 0); }
@@ -1055,7 +1060,7 @@ class Player : public Unit
         // Legacy taxi system
         PlayerTaxi m_taxi;
 
-        void InitTaxiNodesForLevel() { m_taxi.InitTaxiNodesForLevel(getRace(), GetLevel()); }
+        void InitTaxiNodesForLevel() { m_taxi.InitTaxiNodesForLevel(getRace(), GetLevel(), GetTeam()); }
 
         bool ActivateTaxiPathTo(std::vector<uint32> const& nodes, Creature* npc = nullptr, uint32 spellid = 0);
         bool ActivateTaxiPathTo(uint32 path_id, uint32 spellid = 0);

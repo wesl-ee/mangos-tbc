@@ -2814,15 +2814,18 @@ Team ObjectMgr::GetPlayerTeamByGUID(ObjectGuid guid) const
 {
     // prevent DB access for online player
     if (Player* player = GetPlayer(guid))
-        return Player::TeamForRace(player->getRace());
+        return player->GetTeam();
 
     uint32 lowguid = guid.GetCounter();
 
-    auto queryResult = CharacterDatabase.PQuery("SELECT race FROM characters WHERE guid = '%u'", lowguid);
+    auto queryResult = CharacterDatabase.PQuery("SELECT race, extra_flags FROM characters WHERE guid = '%u'", lowguid);
 
     if (queryResult)
     {
         uint8 race = (*queryResult)[0].GetUInt8();
+        uint32 extraFlags = (*queryResult)[1].GetUInt32();
+        if (extraFlags & PLAYER_EXTRA_HORDE_OVERRIDE)
+            return HORDE;
         return Player::TeamForRace(race);
     }
 

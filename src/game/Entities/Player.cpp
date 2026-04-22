@@ -280,7 +280,7 @@ PlayerTaxi::PlayerTaxi()
     memset(m_taximask, 0, sizeof(m_taximask));
 }
 
-void PlayerTaxi::InitTaxiNodesForLevel(uint32 race, uint32 /*level*/)
+void PlayerTaxi::InitTaxiNodesForLevel(uint32 race, uint32 /*level*/, Team team)
 {
     // race specific initial known nodes: capital and taxi hub masks
     switch (race)
@@ -299,7 +299,7 @@ void PlayerTaxi::InitTaxiNodesForLevel(uint32 race, uint32 /*level*/)
     }
 
     // new continent starting masks (It will be accessible only at new map)
-    switch (Player::TeamForRace(race))
+    switch (team)
     {
         case ALLIANCE: SetTaximaskNode(100); break;
         case HORDE:    SetTaximaskNode(99);  break;
@@ -4674,6 +4674,7 @@ Corpse* Player::CreateCorpse()
 
     corpse->SetByteValue(CORPSE_FIELD_BYTES_1, 1, getRace());
     corpse->SetByteValue(CORPSE_FIELD_BYTES_1, 2, getGender());
+    corpse->SetTeam(GetTeam());
     corpse->SetByteValue(CORPSE_FIELD_BYTES_1, 3, skin);
 
     corpse->SetByteValue(CORPSE_FIELD_BYTES_2, 0, face);
@@ -6577,6 +6578,12 @@ uint32 Player::getFactionForRace(uint8 race)
 void Player::setFactionForRace(uint8 race)
 {
     m_team = TeamForRace(race);
+    if (m_ExtraFlags & PLAYER_EXTRA_HORDE_OVERRIDE)
+    {
+        m_team = HORDE;
+        setFaction(getFactionForRace(RACE_ORC));
+        return;
+    }
     setFaction(getFactionForRace(race));
 }
 
@@ -13764,7 +13771,8 @@ bool Player::SatisfyQuestRace(Quest const* qInfo, bool msg) const
     if (reqraces == 0)
         return true;
 
-    if ((reqraces & getRaceMask()) == 0)
+    uint32 raceMask = IsHordeOverride() ? (1 << (RACE_ORC - 1)) : getRaceMask();
+    if ((reqraces & raceMask) == 0)
     {
         if (msg)
             SendCanTakeQuestResponse(INVALIDREASON_QUEST_FAILED_WRONG_RACE);
@@ -15309,6 +15317,12 @@ bool Player::LoadFromDB(ObjectGuid guid, SqlQueryHolder* holder)
     m_taxi.LoadTaxiMask(fields[17].GetString());            // must be before InitTaxiNodesForLevel
 
     uint32 extraflags = fields[31].GetUInt32();
+
+    if (extraflags & PLAYER_EXTRA_HORDE_OVERRIDE)
+    {
+        SetHordeOverride(true);
+        setFactionForRace(getRace());
+    }
 
     m_stableSlots = fields[32].GetUInt32();
     if (m_stableSlots > MAX_PET_STABLES)

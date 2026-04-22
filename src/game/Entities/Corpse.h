@@ -89,12 +89,14 @@ class Corpse : public WorldObject
         GridReference<Corpse>& GetGridRef() { return m_gridRef; }
 
         bool IsExpired(time_t t) const;
-        Team GetTeam() const;
+        Team GetTeam() const { return m_team; }
+        void SetTeam(Team team) { m_team = team; }
     private:
         GridReference<Corpse> m_gridRef;
 
         CorpseType m_type;
         time_t m_time;
         GridPair m_grid;                                    // gride for corpse position for fast search
+        Team m_team;
 };
 #endif
