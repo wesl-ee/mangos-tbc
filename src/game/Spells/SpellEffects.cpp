@@ -5298,6 +5298,10 @@ void Spell::EffectWeaponDmg(SpellEffectIndex eff_idx)
 
         // + weapon damage with applied weapon% dmg to base weapon damage in call
         bonus += int32(m_caster->CalculateDamage(m_attackType, normalized) * weaponDamagePercentMod);
+
+        // Whirlwind, hits with both weapons since 2.0.1 - add OH swing damage
+        if (m_spellInfo->Id == 1680 && m_attackType == BASE_ATTACK && m_caster->hasOffhandWeaponForAttack())
+            bonus += int32(m_caster->CalculateDamage(OFF_ATTACK, normalized) * weaponDamagePercentMod);
     }
 
     // total damage
